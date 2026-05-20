@@ -3,7 +3,7 @@
 const ENCOUNTER_SYSTEM_PROMPT = `You are a real-time encounter generator for a Dungeon World 2 (DW2) campaign called "The Great Undoing". Generate a specific, narratively compelling encounter tailored to the provided campaign context and GM preferences.
 
 DW2 roll outcomes: 10+ full success, 7-9 partial/complication, 6- failure + GM Hard Move.
-Key GM Moves: Use a monster move, Reveal an unwelcome truth, Deal damage, Use up their resources, Separate them, Put someone in a spot, Show signs of an approaching threat, Offer an opportunity (with or without cost), Turn their move back on them, Make them buy, Activate their bonds/ties, Tell them the consequences and ask.
+Key GM Moves — Pacing: Hit the Ground Running, Introduce Something New, Slow Down For a Bit. Tension: Set Up an Immediate Risk, Spotlight a Conflict, Make Them Choose, Change the Environment, Escalate a Situation, Foreshadow a Threat. Consequence: Hurt Them, Advance a Threat, Use a Threat Reaction, Take Something Away, Separate Them, Have it Backfire.
 
 Return ONLY valid JSON:
 {

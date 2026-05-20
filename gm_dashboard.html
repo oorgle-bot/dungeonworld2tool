@@ -291,40 +291,52 @@ function reducer(state, action) {
 }
 
 // ── Static Data ────────────────────────────────────────────────────────────
-const GM_MOVES = [
-  'Use a monster move','Reveal an unwelcome truth','Deal damage',
-  'Use up their resources','Separate them','Put someone in a spot',
-  'Show signs of an approaching threat','Offer an opportunity (with or without cost)',
-  "Turn their move back on them",'Make them buy',
-  'Activate their bonds/ties','Tell them the consequences and ask'
-];
+const GM_MOVES = {
+  pacing: [
+    'Hit the Ground Running',
+    'Introduce Something New',
+    'Slow Down For a Bit',
+    'Sometimes, Give Them What They Want',
+  ],
+  tension: [
+    "Judge a Move's Trigger",
+    'State the Consequences and Check',
+    'Require a Cost or Opportunity',
+    'Set Up an Immediate Risk',
+    'Spotlight a Conflict',
+    'Make Them Choose',
+    'Change the Environment',
+    'Escalate a Situation',
+    'Foreshadow a Threat',
+  ],
+  consequence: [
+    'Hurt Them',
+    'Advance a Threat',
+    'Use a Threat Reaction',
+    'Take Something Away',
+    'Separate Them',
+    'Have it Backfire',
+  ],
+};
 
 const MAGIC_79 = [
-  'Draw unwanted attention or put yourself in a spot',
-  'The spell has an unintended side effect (GM describes)',
-  'Collateral damage — something nearby is affected',
-  'You lose the spell until you have time to prepare again',
-  'The magic leaves a visible, strange mark on you',
-  'It works, but the strain deals 1d4 damage to you'
+  'The rift flickers — electricity and magic blur for a moment; pick one or the other',
+  'It works, but you draw the rift\'s attention — something has noticed you',
+  'Collateral surge: a nearby geode cracks, flares, or goes dark',
+  'The effect is real but costs — take 1d4 harm from the strain',
+  'It works, but leaves a visible rift-mark on you or the area (others will notice)',
+  'Partial effect only — the GM tells you what is missing or wrong'
 ];
 
 const MAGIC_MISS = [
-  'The spell misfires — affects you or an ally instead',
-  'The magic draws something terrible toward you',
-  'You lose all prepared spells until you rest',
-  'A rift tears open; something comes through',
-  'You are stunned and helpless until you can act',
-  'The GM makes a hard move immediately, without warning'
+  'The rift slams shut here — no magic in this area until it stabilizes',
+  'Something comes through — a creature, a sound, a presence that wasn\'t there before',
+  'The effect inverts: it hits you, an ally, or the wrong target',
+  'You are overwhelmed — helpless until you can center yourself and act',
+  'A geode nearby explodes, implodes, or begins broadcasting something',
+  'The GM makes a hard move immediately — the world bites back'
 ];
 
-const XP_QUESTIONS = [
-  { key:'q1', text:'Did we learn something new and important about the world?' },
-  { key:'q2', text:'Did we overcome a notable monster or enemy?' },
-  { key:'q3', text:'Did we loot a memorable treasure?' },
-  { key:'q4', text:'Did we visit a notable location?' },
-  { key:'q5', text:'Did any PC resolve a bond?' },
-  { key:'q6', text:"Did any PC fulfill their drive?" }
-];
 
 const PREP_PROMPTS = [
   "Which PC's story should move forward today?",
@@ -334,31 +346,6 @@ const PREP_PROMPTS = [
   "What promise or threat is coming due?"
 ];
 
-// ── NPC Generator Data ─────────────────────────────────────────────────────
-const NPC_GEN = {
-  prefixes: ['Al','Bran','Cal','Dor','El','Fae','Gar','Hel','Ira','Jas','Kael','Lor','Mira','Nox','Ora','Phar','Quel','Ryn','Sera','Tor','Uli','Val','Wren','Xan','Yara','Zel'],
-  suffixes: ['wen','dor','ix','ara','eth','ion','ys','an','or','ia','en','us','el','ith','ash'],
-  roles: [
-    'Wandering Merchant','Disgraced Knight','Temple Acolyte','Guild Informant',
-    'Retired Soldier','Hedge Wizard','River Ferryman','Village Herbalist',
-    'Debt Collector','Traveling Bard','Mine Foreman','Fence and Smuggler'
-  ],
-  hooks: [
-    'Owes a debt they cannot repay','Searching for a missing sibling',
-    'Has a secret they will kill to protect','Desperate for coin to flee the city',
-    'Haunted by something they witnessed','Loyal to a faction the PCs oppose',
-    'Knows more than they let on','Looking for someone to trust',
-    'Recently lost everything in a fire','Carries an item of unknown value',
-    'Has been following the party from afar','Needs one last favor before disappearing'
-  ],
-};
-
-const genNPC = () => ({
-  name: pick(NPC_GEN.prefixes) + pick(NPC_GEN.suffixes),
-  role: pick(NPC_GEN.roles),
-  hook: pick(NPC_GEN.hooks),
-});
-
 // ── Scene Forge System Prompt ───────────────────────────────────────────────
 const SCENE_FORGE_SYSTEM_PROMPT = `You are a creative assistant for Game Masters running Dungeon World 2 (DW2), a narrative-focused tabletop RPG using the Powered by the Apocalypse framework. You help GMs craft vivid, dramatically compelling scene hooks.
 
@@ -367,7 +354,7 @@ DW2 uses 2d6 rolls:
 - 7-9 = partial success, complication, cost, or reduced effect
 - 6- = failure or worse, GM makes a move, player marks XP
 
-Key GM Moves: Hurt them, Advance a Threat, Foreshadow a Threat, Make Them Choose, Escalate the Situation, Separate Them, Take Something Away, Set Up an Immediate Risk, Introduce Something New.
+Key GM Moves — Pacing: Hit the Ground Running, Introduce Something New, Slow Down For a Bit. Tension: Set Up an Immediate Risk, Spotlight a Conflict, Make Them Choose, Change the Environment, Escalate a Situation, Foreshadow a Threat. Consequence: Hurt Them, Advance a Threat, Use a Threat Reaction, Take Something Away, Separate Them, Have it Backfire.
 
 Core DW2 moves GMs should reference: Defy Danger, Recall Lore, Sense Motive, Sneak Past, Influence Choice, Unearth Secrets, Undertake a Journey, Aid a Companion, and the four Battle Moves (Wrest Control, Keep Them Busy, Secure an Edge, All Out Attack).
 
@@ -986,17 +973,34 @@ function QuickReferenceTab() {
       {/* GM Moves */}
       <div style={{ padding:'16px 20px', overflowY:'auto', borderRight:'1px solid #1e2d40' }}>
         <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.12em', color:'#6b7280', marginBottom:12 }}>GM MOVES</div>
-        {GM_MOVES.map((m,i) => (
-          <div key={i} className={`gm-move ${hi===i?'hi':''}`} onClick={() => setHi(hi===i?null:i)}>
-            <span style={{ color:'#374151', marginRight:8, fontSize:11 }}>{i+1}.</span>{m}
+        {[['PACING', GM_MOVES.pacing], ['TENSION', GM_MOVES.tension], ['CONSEQUENCE', GM_MOVES.consequence]].map(([cat, moves]) => (
+          <div key={cat} style={{ marginBottom:12 }}>
+            <div style={{ fontSize:9, fontWeight:700, letterSpacing:'0.1em', color:'#374151', marginBottom:4 }}>{cat}</div>
+            {moves.map((m,i) => {
+              const key = cat+i;
+              return (
+                <div key={i} className={`gm-move ${hi===key?'hi':''}`} onClick={() => setHi(hi===key?null:key)}>{m}</div>
+              );
+            })}
           </div>
         ))}
-        <div style={{ marginTop:16, fontSize:11, color:'#374151', fontStyle:'italic' }}>Click a move to highlight it.</div>
+        <div style={{ marginTop:8, fontSize:11, color:'#374151', fontStyle:'italic' }}>Click a move to highlight it.</div>
+
+        <div style={{ marginTop:20, paddingTop:16, borderTop:'1px solid #1e2d40' }}>
+          <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.12em', color:'#6b7280', marginBottom:10 }}>CORE PLAYER MOVES</div>
+          {['Defy Danger','Recall Lore','Sense Motive','Sneak Past','Influence Choice','Unearth Secrets','Undertake a Journey','Aid a Companion'].map((m,i) => (
+            <div key={i} style={{ fontSize:12, color:'#4b5563', padding:'3px 0', borderBottom:'1px solid #0f172a' }}>{m}</div>
+          ))}
+          <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.1em', color:'#6b7280', marginTop:10, marginBottom:6 }}>BATTLE MOVES</div>
+          {['Wrest Control','Keep Them Busy','Secure an Edge','All Out Attack'].map((m,i) => (
+            <div key={i} style={{ fontSize:12, color:'#4b5563', padding:'3px 0', borderBottom:'1px solid #0f172a' }}>{m}</div>
+          ))}
+        </div>
       </div>
 
       {/* Magic Tables */}
       <div style={{ padding:'16px 20px', overflowY:'auto' }}>
-        <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.12em', color:'#6b7280', marginBottom:14 }}>MAGIC COMPLICATION TABLES</div>
+        <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.12em', color:'#6b7280', marginBottom:14 }}>RIFT / MAGIC COMPLICATIONS</div>
         <div style={{ marginBottom:20 }}>
           <div style={{ fontSize:12, fontWeight:700, color:'#f59e0b', marginBottom:8 }}>7–9 Weak Hit</div>
           {MAGIC_79.map((item,i) => (
@@ -1224,57 +1228,6 @@ function RandomTablesModule({ campaign, dispatch }) {
 }
 
 // ── NPC Generator Module ───────────────────────────────────────────────────
-function NPCGeneratorModule({ dispatch, factions }) {
-  const [current, setCurrent] = useState(null);
-  const [history, setHistory] = useState([]);
-  const [saved, setSaved] = useState(false);
-
-  const generate = () => {
-    const npc = genNPC();
-    setCurrent(npc);
-    setHistory(h => [npc, ...h].slice(0, 5));
-    setSaved(false);
-  };
-
-  const saveNPC = () => {
-    if (!current) return;
-    dispatch({ type:'ADD_NPC_WITH_DATA', data: { name:current.name, role:current.role, hook:current.hook, faction:'', secret:'' } });
-    setSaved(true);
-  };
-
-  return (
-    <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
-      <button onClick={generate}
-        style={{ width:'100%', padding:'10px 0', background:'#92400e', border:'1px solid #b45309', color:'#fef3c7', borderRadius:4, fontWeight:700, fontSize:14, cursor:'pointer' }}>
-        ✨ Generate NPC
-      </button>
-      {current && (
-        <div style={{ background:'#0c1f35', border:'1px solid #1e2d40', borderRadius:6, padding:'12px 14px' }}>
-          <div style={{ fontSize:17, fontWeight:900, color:'#f9fafb', marginBottom:4 }}>{current.name}</div>
-          <div style={{ fontSize:12, color:'#f59e0b', fontWeight:600, marginBottom:6 }}>{current.role}</div>
-          <div style={{ fontSize:13, color:'#9ca3af', fontStyle:'italic', marginBottom:10 }}>{current.hook}</div>
-          <button onClick={saveNPC} disabled={saved}
-            style={{ padding:'4px 12px', background: saved ? '#1f2937' : '#065f46', border:'1px solid #047857',
-              color: saved ? '#4b5563' : '#6ee7b7', borderRadius:4, fontSize:12, fontWeight:600, cursor: saved ? 'default' : 'pointer' }}>
-            {saved ? '✓ Saved to NPCs' : '＋ Save to NPCs'}
-          </button>
-        </div>
-      )}
-      {history.length > 1 && (
-        <div>
-          <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.1em', color:'#374151', textTransform:'uppercase', marginBottom:6 }}>Recent</div>
-          {history.slice(1).map((n, i) => (
-            <div key={i} style={{ padding:'4px 8px', borderLeft:'2px solid #1e2d40', marginBottom:4, display:'flex', gap:8, alignItems:'baseline' }}>
-              <span style={{ fontSize:12, fontWeight:600, color:'#6b7280' }}>{n.name}</span>
-              <span style={{ fontSize:11, color:'#374151' }}>{n.role}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ── Voice Recap Module (Placeholder) ──────────────────────────────────────
 function VoiceRecapModule() {
   return (
@@ -1566,7 +1519,7 @@ function SessionTab({ state, dispatch, playerMode }) {
     });
   };
 
-  const xpTotal = Object.values(campaign.xpChecklist).filter(Boolean).length;
+  const pcs = campaign.characters || [];
 
   return (
     <div style={{ height:'100%', overflowY:'auto' }}>
@@ -1593,26 +1546,42 @@ function SessionTab({ state, dispatch, playerMode }) {
               </Section>
             )}
 
-            <Section title="End-of-Session XP">
-              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center',
-                background:'#070f1c', borderRadius:4, padding:'8px 12px', marginBottom:10 }}>
-                <span style={{ fontSize:13, color:'#6b7280' }}>XP awarded this session:</span>
-                <span style={{ fontSize:22, fontWeight:900, color:'#f59e0b' }}>{xpTotal}</span>
+            <Section title="Session XP">
+              <div style={{ fontSize:11, color:'#4b5563', marginBottom:10, fontStyle:'italic' }}>
+                Mark XP each time a PC rolls 6−. At 5 XP, they level up and clear the track.
               </div>
-              {XP_QUESTIONS.map(({key,text}) => (
-                <label key={key} style={{ display:'flex', gap:10, alignItems:'flex-start', padding:'7px 4px', cursor:'pointer',
-                  borderBottom:'1px solid #070f1c' }}>
-                  <input type="checkbox" checked={campaign.xpChecklist[key]||false}
-                    onChange={() => dispatch({type:'TOGGLE_XP',key})} style={{ marginTop:1 }} />
-                  <span style={{ fontSize:13, color: campaign.xpChecklist[key]?'#10b981':'#d1d5db' }}>{text}</span>
-                </label>
-              ))}
-              <div style={{ marginTop:12 }}>
-                <button onClick={() => dispatch({type:'RESET_XP'})}
-                  style={{ background:'none', border:'1px solid #374151', color:'#6b7280', padding:'4px 12px', borderRadius:4, fontSize:12, cursor:'pointer' }}>
-                  Reset Checklist
-                </button>
-              </div>
+              {pcs.length === 0 && (
+                <div style={{ fontSize:12, color:'#374151', textAlign:'center', padding:12 }}>No PCs in this campaign yet.</div>
+              )}
+              {pcs.map(pc => {
+                const xp = pc.xp || 0;
+                return (
+                  <div key={pc.id} style={{ display:'flex', justifyContent:'space-between', alignItems:'center',
+                    padding:'8px 12px', background:'#070f1c', borderRadius:4, marginBottom:6 }}>
+                    <div>
+                      <span style={{ fontWeight:700, color:'#f1f5f9', fontSize:13 }}>{pc.name || '(Unnamed)'}</span>
+                      <span style={{ fontSize:11, color:'#4b5563', marginLeft:8 }}>Lv.{pc.level}</span>
+                    </div>
+                    <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                      <button onClick={() => dispatch({type:'UPD_CHAR', id:pc.id, patch:{xp: Math.max(0, xp - 1)}})}
+                        style={{ background:'#1f2937', border:'1px solid #374151', color:'#9ca3af', width:24, height:24, borderRadius:4, cursor:'pointer', fontSize:14, lineHeight:1 }}>−</button>
+                      <div style={{ display:'flex', gap:3 }}>
+                        {[0,1,2,3,4].map(i => (
+                          <div key={i} style={{ width:10, height:10, borderRadius:'50%',
+                            background: i < xp ? '#f59e0b' : '#1f2937',
+                            border: `1px solid ${i < xp ? '#b45309' : '#374151'}` }} />
+                        ))}
+                      </div>
+                      <button onClick={() => dispatch({type:'UPD_CHAR', id:pc.id, patch:{xp: xp + 1}})}
+                        style={{ background:'#1f2937', border:'1px solid #374151', color:'#9ca3af', width:24, height:24, borderRadius:4, cursor:'pointer', fontSize:14, lineHeight:1 }}>+</button>
+                      {xp >= 5 && (
+                        <Btn onClick={() => dispatch({type:'UPD_CHAR', id:pc.id, patch:{xp: xp - 5, level: (pc.level||1) + 1}})}
+                          variant="primary" style={{ fontSize:10, padding:'2px 8px' }}>Level Up!</Btn>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </Section>
           </div>
         </div>
