@@ -90,7 +90,7 @@ const STORAGE_KEY = 'gm_dashboard_v2';
 // ── Blank templates ────────────────────────────────────────────────────────
 const newChar = () => ({
   id: uid(), name: '', race: '', class: '', playerName: '',
-  level: 1, xp: 0, description: '',
+  level: 1, xp: 0, description: '', conflict: '',
   stats: { str:10, dex:10, con:10, int:10, wis:10, cha:10 },
   hp: { current: 8, max: 8 }, armor: 0,
   statusEffects: [], advancements: [], classPath: '',
@@ -109,10 +109,42 @@ const newCampaign = (name = 'New Campaign') => ({
   sessionNotes: '',
   xpChecklist: blankXP(),
   randomTables: [],
+  currentLocation: '',
+  debriefs: [],
+  secrets: [],
+  threats: [],
+  rumors: [],
+  reputation: {},
 });
 
 function makeFreshState() {
   const c = newCampaign('The Great Undoing');
+  c.secrets = [
+    { id:uid(), category:'Faction Movements', title:'The Simultaneous Anomaly', status:'hidden', linkedTo:'',
+      body:'The party briefly had rift powers and electricity at the same time. This was not a glitch. It was caused by a specific geode resonance event. Fennis Dembo witnessed it and reported it to the Undercurrent.' },
+    { id:uid(), category:'NPC True Motives', title:"Fennis Dembo's True Loyalty", status:'hidden', linkedTo:'Fennis Dembo',
+      body:'Fennis is an Undercurrent asset. He did not help the party escape Rikers out of conscience. He was ordered to get them out so the Undercurrent could observe them freely.' },
+    { id:uid(), category:'Rift & Lore', title:"Pip's Purpose", status:'hidden', linkedTo:'',
+      body:"Pip is drawn to geodes because geodes are rift anchors — they stabilize or destabilize the barrier between the rift and the physical world. Pip has been following the party since Scrotum's hammer entered the picture." },
+    { id:uid(), category:'Rift & Lore', title:"Goldwaitheshitt's Theory", status:'hidden', linkedTo:'Goldwaitheshitt',
+      body:"Goldwaitheshitt believes the rift was not caused by the solar event. He believes the solar event revealed a rift that already existed. The true cause is buried under Jackson Heights." },
+    { id:uid(), category:'Faction Movements', title:"The Undercurrent's Real Goal", status:'hidden', linkedTo:'',
+      body:"The Undercurrent does not want to close the rift. They want to control who can access it. Rift-sensitive people are not being hunted by the NYPD for safety — the NYPD is acting on Undercurrent intelligence." },
+    { id:uid(), category:'NPC True Motives', title:"Hester's Missing Memory", status:'hidden', linkedTo:'Hester',
+      body:"The specific memory Hester is missing concerns what she witnessed at the Sun Cult of Helios before she fled. She saw a rift opening deliberately induced. Another PC was present as a child and does not know it." },
+  ];
+  c.threats = [
+    { id:uid(), name:'NYPD Hunt for Rift-Sensitives', faction:'NYPD', segments:4, filled:0,
+      development:'Building a registry of known rift-active individuals in Queens', goal:'', nextReaction:'', resolved:false },
+    { id:uid(), name:'Church of the Second Light', faction:'Church of the Second Light', segments:4, filled:0,
+      development:'Establishing a presence in Jackson Depths via a street preacher', goal:'', nextReaction:'', resolved:false },
+    { id:uid(), name:"The Undercurrent's Net", faction:'Undercurrent', segments:6, filled:0,
+      development:'Cataloguing party members — names, faces, abilities', goal:'', nextReaction:'', resolved:false },
+    { id:uid(), name:'The Fork Hunters', faction:'', segments:4, filled:0,
+      development:'Planning a second incursion into the tunnel the party used', goal:'', nextReaction:'', resolved:false },
+    { id:uid(), name:'The Geode Mystery', faction:'', segments:6, filled:0,
+      development:'Pip is getting more agitated. Something is building.', goal:'', nextReaction:'', resolved:false },
+  ];
   return { campaigns: [c], activeCampaignId: c.id, factions: [], npcs: [], playerMode: false };
 }
 
@@ -121,9 +153,14 @@ function loadState() {
     const s2 = localStorage.getItem('gm_dashboard_v2');
     if (s2) {
       const parsed = JSON.parse(s2);
-      // Ensure all campaigns have randomTables field
+      // Ensure all campaigns have required fields (including new AI module fields)
       if (parsed.campaigns) {
-        parsed.campaigns = parsed.campaigns.map(c => ({ randomTables: [], ...c }));
+        parsed.campaigns = parsed.campaigns.map(c => ({
+          randomTables: [], currentLocation: '', debriefs: [], secrets: [],
+          threats: [], rumors: [], reputation: {},
+          ...c,
+          characters: (c.characters || []).map(ch => ({ conflict: '', ...ch })),
+        }));
       }
       if (!parsed.activeCampaignId && parsed.campaigns?.length) {
         parsed.activeCampaignId = parsed.campaigns[0].id;
@@ -195,6 +232,51 @@ function reducer(state, action) {
     case 'ADD_TABLE':  return updAC({ randomTables: [...(ac.randomTables||[]), { id:uid(), name:'New Table', entries:[] }] });
     case 'UPD_TABLE':  return updAC({ randomTables: (ac.randomTables||[]).map(t => t.id===action.id ? {...t,...action.patch} : t) });
     case 'DEL_TABLE':  return updAC({ randomTables: (ac.randomTables||[]).filter(t => t.id!==action.id) });
+
+    // Location (campaign-scoped)
+    case 'SET_LOCATION': return updAC({ currentLocation: action.value });
+
+    // Debriefs (campaign-scoped)
+    case 'ADD_DEBRIEF': return updAC({ debriefs: [...(ac.debriefs||[]), action.debrief] });
+    case 'UPD_DEBRIEF': return updAC({ debriefs: (ac.debriefs||[]).map(d => d.id===action.id ? {...d,...action.patch} : d) });
+
+    // Secrets (campaign-scoped)
+    case 'ADD_SECRET': return updAC({ secrets: [...(ac.secrets||[]), { id:uid(), category:'Long Threads', title:'', body:'', status:'hidden', linkedTo:'' }] });
+    case 'UPD_SECRET': return updAC({ secrets: (ac.secrets||[]).map(s => s.id===action.id ? {...s,...action.patch} : s) });
+    case 'DEL_SECRET': return updAC({ secrets: (ac.secrets||[]).filter(s => s.id!==action.id) });
+
+    // Threats / Pressure Clocks (campaign-scoped)
+    case 'ADD_THREAT': return updAC({ threats: [...(ac.threats||[]), { id:uid(), name:'New Threat', faction:'', segments:4, filled:0, development:'', goal:'', nextReaction:'', resolved:false }] });
+    case 'UPD_THREAT': return updAC({ threats: (ac.threats||[]).map(t => t.id===action.id ? {...t,...action.patch} : t) });
+    case 'DEL_THREAT': return updAC({ threats: (ac.threats||[]).filter(t => t.id!==action.id) });
+    case 'TICK_THREAT': {
+      const threats = (ac.threats||[]).map(t => {
+        if (t.id !== action.id) return t;
+        const filled = action.filled;
+        return { ...t, filled: Math.max(0, Math.min(t.segments, filled)) };
+      });
+      return updAC({ threats });
+    }
+
+    // Rumors (campaign-scoped)
+    case 'ADD_RUMOR': return updAC({ rumors: [...(ac.rumors||[]), action.rumor] });
+    case 'UPD_RUMOR': return updAC({ rumors: (ac.rumors||[]).map(r => r.id===action.id ? {...r,...action.patch} : r) });
+
+    // Reputation (campaign-scoped, keyed by pcId)
+    case 'UPD_REPUTATION': {
+      const rep = { ...(ac.reputation||{}) };
+      rep[action.pcId] = action.entries;
+      return updAC({ reputation: rep });
+    }
+
+    // Faction heat (global, delta-clamped)
+    case 'APPLY_HEAT_DELTA': {
+      const factions = state.factions.map(f => {
+        if (f.id !== action.id) return f;
+        return { ...f, heat: Math.max(0, Math.min(4, (f.heat||0) + action.delta)) };
+      });
+      return { ...state, factions };
+    }
 
     case 'IMPORT_STATE': {
       const s = action.state;
@@ -308,13 +390,96 @@ When given a campaign context and a situation description, output a scene in thi
 
 Respond with ONLY valid JSON. No markdown fences, no preamble. The narration should feel grounded in the specific campaign world and fiction provided.`;
 
+// ── Shared AI Infrastructure ───────────────────────────────────────────────
+const AI_LOADING_MSGS = [
+  'The rift stirs…', 'Scanning the tunnels…',
+  'Consulting the Undercurrent…', 'Goldwaitheshitt is taking notes…',
+];
+
+function buildCampaignContext(state) {
+  const c = getActiveCampaign(state);
+  const sessionNumber = (c.debriefs||[]).length + 1;
+  const lastDebrief = (c.debriefs||[]).slice(-1)[0];
+  return {
+    campaign: c.name,
+    setting: 'Post-apocalyptic New York City, ~500 years after the 2038 Solar Event. Fantasy creatures exist. Rift active = magic works. Rift dormant = electricity works. The two are typically mutually exclusive.',
+    currentLocation: c.currentLocation || 'Jackson Depths, beneath the elevated 7 train corridor, Jackson Heights, Queens',
+    sessionNumber,
+    recentEvents: (c.debriefs||[]).slice(-2).map(d => d.sessionSummary).filter(Boolean).join(' '),
+    activeThreats: (c.threats||[]).filter(t => !t.resolved).map(t => t.name),
+    gmSecrets: (c.secrets||[]).filter(s => s.status === 'hinted').map(s => s.title),
+    factions: (state.factions||[]).map(f => ({ name: f.name, heat: f.heat })),
+    pcs: (c.characters||[]).map(ch => ({ name: ch.name, class: ch.class, conflict: ch.conflict })),
+    openThreads: lastDebrief ? (lastDebrief.openThreads || []) : [],
+  };
+}
+
+async function callAI(apiKey, systemPrompt, userMessage, maxTokens) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: maxTokens,
+      system: systemPrompt,
+      messages: [{ role: 'user', content: userMessage }],
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error?.message || `API error ${res.status}`);
+  const text = data.content?.find(b => b.type === 'text')?.text || '';
+  const clean = text.replace(/```json\n?|\n?```/g, '').trim();
+  return JSON.parse(clean);
+}
+
+function ApiKeyPanel({ apiKey, onSave }) {
+  const [draft, setDraft] = useState('');
+  const [open, setOpen] = useState(!apiKey);
+  const [saved, setSaved] = useState(false);
+  const save = () => {
+    const k = draft.trim();
+    if (!k) return;
+    localStorage.setItem('gm_dashboard_apikey', k);
+    onSave(k);
+    setDraft('');
+    setOpen(false);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+  return (
+    <div style={{ background:'#0f172a', border:'1px solid #1e2d40', borderRadius:6, overflow:'hidden', marginBottom:8 }}>
+      <button onClick={() => setOpen(o => !o)} style={{
+        width:'100%', padding:'8px 12px', background:'transparent', border:'none',
+        color: apiKey ? '#10b981' : '#f59e0b', fontSize:12, fontWeight:600,
+        textAlign:'left', cursor:'pointer', letterSpacing:'0.05em',
+      }}>
+        {apiKey ? (saved ? '✓ API KEY SAVED' : `✓ API KEY SET ${open ? '▲' : '▼'}`) : `⚠ API KEY REQUIRED ${open ? '▲' : '▼'}`}
+      </button>
+      {open && (
+        <div style={{ padding:'0 12px 12px', display:'flex', gap:8 }}>
+          <input type="password" placeholder="sk-ant-..." value={draft}
+            onChange={e => setDraft(e.target.value)}
+            onKeyDown={e => e.key==='Enter' && save()}
+            style={{ flex:1, fontSize:12 }} />
+          <Btn onClick={save} variant="primary">Save</Btn>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Module Registry ────────────────────────────────────────────────────────
 const MODULE_REGISTRY = [
-  { key:'dice',   label:'Dice Roller',   disabled:false },
-  { key:'tables', label:'Random Tables', disabled:false },
-  { key:'npcgen',      label:'NPC Generator', disabled:false },
-  { key:'sceneforge',  label:'Scene Forge',   disabled:false },
-  { key:'voice',       label:'Voice Recap',   disabled:true  },
+  { key:'dice',       label:'Dice Roller',       disabled:false },
+  { key:'tables',     label:'Random Tables',     disabled:false },
+  { key:'encounter',  label:'Encounter Generator', disabled:false },
+  { key:'sceneforge', label:'Scene Forge',       disabled:false },
+  { key:'voice',      label:'Voice Recap',       disabled:true  },
 ];
 
 // ── Shared UI ──────────────────────────────────────────────────────────────
@@ -1499,7 +1664,7 @@ function SessionTab({ state, dispatch, playerMode }) {
                   isFirst={idx === 0} isLast={idx === activeModules.length-1}>
                   {key==='dice'       && <DiceRollerModule />}
                   {key==='tables'     && <RandomTablesModule campaign={campaign} dispatch={dispatch} />}
-                  {key==='npcgen'     && <NPCGeneratorModule dispatch={dispatch} factions={state.factions} />}
+                  {key==='encounter'  && <EncounterGeneratorModule state={state} dispatch={dispatch} />}
                   {key==='sceneforge' && <SceneForgeModule campaign={campaign} factions={state.factions} />}
                   {key==='voice'      && <VoiceRecapModule />}
                 </ModuleCard>
@@ -1613,18 +1778,21 @@ function Header({ onSave, lastSaved, onExport, onImport, playerMode, onTogglePla
 // ── Tab Bar ────────────────────────────────────────────────────────────────
 const TABS = [
   { key:'characters', label:'Characters' },
-  { key:'quickref',   label:'Quick Reference' },
+  { key:'quickref',   label:'Reference' },
   { key:'factions',   label:'NPCs & Factions' },
   { key:'session',    label:'Session' },
+  { key:'debrief',    label:'Debrief' },
+  { key:'secrets',    label:'GM Secrets' },
+  { key:'world',      label:'World State' },
 ];
 
 function TabBar({ active, setActive }) {
   return (
-    <div className="no-print" style={{ background:'#070f1c', borderBottom:'1px solid #1e2d40', padding:'0 16px', display:'flex', gap:2, flexShrink:0 }}>
+    <div className="no-print" style={{ background:'#070f1c', borderBottom:'1px solid #1e2d40', padding:'0 8px', display:'flex', gap:0, flexShrink:0, overflowX:'auto' }}>
       {TABS.map(t => (
         <button key={t.key} onClick={() => setActive(t.key)} style={{
-          padding:'10px 18px', fontSize:13, fontWeight:600, cursor:'pointer',
-          background:'transparent', border:'none',
+          padding:'10px 14px', fontSize:12, fontWeight:600, cursor:'pointer', whiteSpace:'nowrap',
+          background:'transparent', border:'none', flexShrink:0,
           borderBottom: active===t.key ? '2px solid #f59e0b' : '2px solid transparent',
           color: active===t.key ? '#f59e0b' : '#4b5563',
           transition:'color 0.12s', letterSpacing:'0.02em'
@@ -1632,6 +1800,39 @@ function TabBar({ active, setActive }) {
           {t.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+</script>
+
+<script type="text/babel" src="modules/debrief.js"></script>
+<script type="text/babel" src="modules/secrets.js"></script>
+<script type="text/babel" src="modules/encounter.js"></script>
+<script type="text/babel" src="modules/pressure_clock.js"></script>
+<script type="text/babel" src="modules/rumor_mill.js"></script>
+
+<script type="text/babel">
+// ── World State Tab (combines Pressure Clock + Rumor Mill) ─────────────────
+function WorldStateTab({ state, dispatch }) {
+  const campaign = getActiveCampaign(state);
+  return (
+    <div className="scrollable" style={{ height:'100%', padding:20 }}>
+      <div style={{ display:'flex', alignItems:'center', gap:12, marginBottom:16 }}>
+        <span style={{ fontSize:13, fontWeight:700, color:'#6b7280', textTransform:'uppercase', letterSpacing:'0.1em' }}>World State</span>
+        <Field label="Current Location" style={{ margin:0, flex:1 }}>
+          <input value={campaign.currentLocation || ''} onChange={e => dispatch({ type:'SET_LOCATION', value:e.target.value })}
+            placeholder="Where are the PCs right now?" style={{ width:'100%', maxWidth:400 }} />
+        </Field>
+      </div>
+      <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:24, alignItems:'start' }}>
+        <div>
+          <PressureClockPanel state={state} dispatch={dispatch} />
+        </div>
+        <div>
+          <RumorMillPanel state={state} dispatch={dispatch} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -1709,6 +1910,9 @@ function App() {
         {activeTab==='quickref'   && <QuickReferenceTab />}
         {activeTab==='factions'   && <NPCFactionsTab state={state} dispatch={dispatch} playerMode={playerMode} />}
         {activeTab==='session'    && <SessionTab state={state} dispatch={dispatch} playerMode={playerMode} />}
+        {activeTab==='debrief'    && <DebriefTab state={state} dispatch={dispatch} />}
+        {activeTab==='secrets'    && <SecretsTab state={state} dispatch={dispatch} />}
+        {activeTab==='world'      && <WorldStateTab state={state} dispatch={dispatch} />}
       </div>
     </div>
   );
